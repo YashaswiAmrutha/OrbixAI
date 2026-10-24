@@ -386,14 +386,6 @@ svg { display: block; }
 }
 .ctrl-select:hover { background: var(--surface); color: var(--txt1); border-color: var(--border2); }
 
-.ctrl-btn.btn-voice.recording {
-  border-color: var(--red);
-  color: var(--red-text);
-  background: rgba(248,81,73,0.1);
-  animation: recPulse 1.6s ease-in-out infinite;
-}
-@keyframes recPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
-
 .icon-sound-on, .icon-sound-off, .icon-sun, .icon-moon {
   transition: opacity var(--t);
   position: absolute;
@@ -588,6 +580,7 @@ body.light-mode .icon-moon { opacity: 1; }
 }
 .input-wrapper:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
 #user-input {
+  min-width: 0;
   flex: 1;
   border: none;
   background: transparent;
@@ -1364,4 +1357,29 @@ body.light-mode ::-webkit-calendar-picker-indicator { filter: none; }
 /* ─── REDUCED MOTION ────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.05s !important; }
+}
+
+/* Voice lives with the message it composes. Only active speech pulses. */
+.voice-status { min-height: 18px; margin: 0 4px 5px; font-size: 11px; color: var(--txt2); }
+.composer-mic {
+  position: relative; flex-shrink: 0; width: 36px; height: 36px;
+  display: grid; place-items: center; border: 1px solid transparent;
+  border-radius: var(--r-sm); background: transparent; color: var(--txt3);
+  cursor: pointer; transition: color .2s, background .2s, border-color .2s;
+}
+.composer-mic svg { width: 19px; height: 19px; grid-area: 1 / 1; }
+.composer-mic .icon-mic-on { display: none; }
+.composer-mic:hover { background: var(--surface); color: var(--txt1); }
+.composer-mic:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.composer-mic:not([data-state="off"]) { color: #4ade80; background: #22c55e14; border-color: #22c55e40; }
+body.light-mode .composer-mic:not([data-state="off"]) { color: #15803d; }
+.composer-mic:not([data-state="off"]) .icon-mic-on { display: block; }
+.composer-mic:not([data-state="off"]) .icon-mic-off { display: none; }
+.composer-mic[data-state="listening"] { animation: micListening 1.2s ease-in-out infinite; }
+@keyframes micListening {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 #22c55e00; }
+  50% { transform: scale(1.07); box-shadow: 0 0 0 5px #22c55e22; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-mic[data-state="listening"] { animation: none; border-color: #22c55e; }
 }

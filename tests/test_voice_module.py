@@ -1,139 +1,155 @@
-import unittest
-import sys
+import io
+import tempfile
+from pathlib import Path
 import os
-from unittest.mock import patch, MagicMock, AsyncMock
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'backend')))
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend")))
 
 from fastapi.testclient import TestClient
 from backend.main import app
-import io
 
 
-class TestVoiceEndpointValidation(unittest.TestCase):
+def _whisper_model(text="hello there"):
+    model = MagicMock()
+    segments = [] if text is None else [SimpleNamespace(text=text)]
+    model.transcribe.return_value = (segments, MagicMock())
+    return model
 
+
+def _workflow(reply="This is a response", intent="general_chat", session_id="voice-session"):
+    return {
+        "module_output": {"formatted": reply},
+        "intent": intent,
+        "session_id": session_id,
+    }
+
+
+class TestVoiceEndpoint(unittest.TestCase):
     def setUp(self):
+        database_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(database_dir.cleanup)
+        database_patch = patch("graph.working_memory.DB_PATH", Path(database_dir.name) / "session.db")
+        database_patch.start()
+        self.addCleanup(database_patch.stop)
         self.client = TestClient(app)
 
     def test_voice_requires_file_upload(self):
         response = self.client.post("/voice")
-        self.assertIn(response.status_code, [200, 422])
+        self.assertEqual(response.status_code, 422)
 
-    def test_voice_accepts_audio_file(self):
-        audio_data = io.BytesIO(b"\x00" * 1000)
+    def test_empty_upload_returns_clear_error(self):
         response = self.client.post(
             "/voice",
-            files={"file": ("voice.wav", audio_data, "audio/wav")}
+            files={"file": ("voice.webm", io.BytesIO(b""), "audio/webm")},
         )
-        self.assertIn(response.status_code, [200, 500])
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "empty audio upload")
 
+    @patch("backend.main.run_workflow", new_callable=AsyncMock)
+    @patch("backend.main.get_model")
+    def test_transcription_returns_text_and_reply(self, mock_get_model, mock_workflow):
+        mock_get_model.return_value = _whisper_model("hello there")
+        mock_workflow.return_value = _workflow()
 
-class TestVoiceTranscription(unittest.TestCase):
+        response = self.client.post(
+            "/voice",
+            files={"file": ("voice.webm", io.BytesIO(b"webm-data"), "audio/webm")},
+            data={"session_id": "voice-session"},
+        )
 
-    def setUp(self):
-        self.client = TestClient(app)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["text"], "hello there")
+        self.assertEqual(response.json()["reply"], "This is a response")
+        mock_workflow.assert_awaited_once_with("hello there", "voice-session")
+
+    @patch("backend.main.run_workflow", new_callable=AsyncMock)
+    @patch("backend.main.get_model")
+    def test_browser_media_type_is_preserved_for_decoder(self, mock_get_model, mock_workflow):
+        model = _whisper_model("test")
+        seen = {}
+
+        def transcribe(path, **kwargs):
+            seen["path"] = path
+            seen["kwargs"] = kwargs
+            return ([SimpleNamespace(text="test")], MagicMock())
+
+        model.transcribe.side_effect = transcribe
+        mock_get_model.return_value = model
+        mock_workflow.return_value = _workflow()
+
+        self.client.post(
+            "/voice",
+            files={"file": ("voice.webm", io.BytesIO(b"webm-data"), "audio/webm;codecs=opus")},
+        )
+
+        self.assertTrue(seen["path"].endswith(".webm"))
+        self.assertTrue(seen["kwargs"]["vad_filter"])
+
+    @patch("backend.main.run_workflow", new_callable=AsyncMock)
+    @patch("backend.main.get_model")
+    def test_empty_transcription_does_not_run_workflow(self, mock_get_model, mock_workflow):
+        mock_get_model.return_value = _whisper_model(None)
+
+        response = self.client.post(
+            "/voice",
+            files={"file": ("voice.m4a", io.BytesIO(b"m4a-data"), "audio/mp4")},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["text"], "")
+        self.assertFalse(response.json()["workflow_executed"])
+        mock_workflow.assert_not_awaited()
 
     @patch("backend.main.get_model")
-    @patch("backend.main.generate_response", return_value="This is a response")
-    @patch("backend.main.IntentClassifier.classify", return_value={
-        "intent": "general_chat", "confidence": 0.9, "parameters": {}, "explanation": "chat"
-    })
-    def test_transcription_returns_text_and_reply(self, mock_classify, mock_gen, mock_model):
-        mock_segment = MagicMock()
-        mock_segment.text = "hello there"
-        mock_model_instance = MagicMock()
-        mock_model_instance.transcribe.return_value = ([mock_segment], MagicMock())
-        mock_model.return_value = mock_model_instance
+    def test_transcription_error_is_returned_to_frontend(self, mock_get_model):
+        mock_get_model.side_effect = RuntimeError("decoder failed")
 
-        audio_data = io.BytesIO(b"\x00" * 1000)
         response = self.client.post(
             "/voice",
-            files={"file": ("voice.wav", audio_data, "audio/wav")}
+            files={"file": ("voice.ogg", io.BytesIO(b"ogg-data"), "audio/ogg")},
         )
-        data = response.json()
-        self.assertIn("text", data)
-        self.assertIn("reply", data)
 
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("decoder failed", response.json()["reply"])
+        self.assertFalse(response.json()["workflow_executed"])
+
+    @patch("backend.main.run_workflow", new_callable=AsyncMock)
     @patch("backend.main.get_model")
-    def test_empty_transcription(self, mock_model):
-        mock_model_instance = MagicMock()
-        mock_model_instance.transcribe.return_value = ([], MagicMock())
-        mock_model.return_value = mock_model_instance
+    def test_voice_uses_existing_chat_session(self, mock_get_model, mock_workflow):
+        mock_get_model.return_value = _whisper_model("continue our trip")
+        mock_workflow.return_value = _workflow(session_id="existing-session")
 
-        audio_data = io.BytesIO(b"\x00" * 1000)
         response = self.client.post(
             "/voice",
-            files={"file": ("voice.wav", audio_data, "audio/wav")}
+            files={"file": ("voice.webm", io.BytesIO(b"webm-data"), "audio/webm")},
+            data={"session_id": "existing-session"},
         )
-        data = response.json()
-        self.assertEqual(data["text"], "")
 
-
-class TestVoiceIntentClassification(unittest.TestCase):
-
-    def setUp(self):
-        self.client = TestClient(app)
-
-    @patch("backend.main.get_model")
-    @patch("backend.main.generate_response", return_value="General response")
-    @patch("backend.main.IntentClassifier.classify", return_value={
-        "intent": "general_chat", "confidence": 0.9, "parameters": {}, "explanation": "general"
-    })
-    def test_voice_general_chat(self, mock_classify, mock_gen, mock_model):
-        mock_segment = MagicMock()
-        mock_segment.text = "what is the weather"
-        mock_model_instance = MagicMock()
-        mock_model_instance.transcribe.return_value = ([mock_segment], MagicMock())
-        mock_model.return_value = mock_model_instance
-
-        audio_data = io.BytesIO(b"\x00" * 1000)
-        response = self.client.post(
-            "/voice",
-            files={"file": ("voice.wav", audio_data, "audio/wav")}
-        )
-        data = response.json()
-        self.assertEqual(data["intent"], "general_chat")
-        self.assertFalse(data["workflow_executed"])
-
-    @patch("backend.main.get_model")
-    @patch("backend.main.IntentClassifier.classify", return_value={
-        "intent": "send_email", "confidence": 0.9,
-        "parameters": {"recipient_email": "a@b.com"},
-        "explanation": "send email"
-    })
-    @patch("backend.main.IntentClassifier.validate_parameters", return_value=(False, "Missing fields"))
-    def test_voice_invalid_params_returns_error(self, mock_validate, mock_classify, mock_model):
-        mock_segment = MagicMock()
-        mock_segment.text = "send email"
-        mock_model_instance = MagicMock()
-        mock_model_instance.transcribe.return_value = ([mock_segment], MagicMock())
-        mock_model.return_value = mock_model_instance
-
-        audio_data = io.BytesIO(b"\x00" * 1000)
-        response = self.client.post(
-            "/voice",
-            files={"file": ("voice.wav", audio_data, "audio/wav")}
-        )
-        data = response.json()
-        self.assertFalse(data["workflow_executed"])
-
-
-class TestVoiceErrorHandling(unittest.TestCase):
-
-    def setUp(self):
-        self.client = TestClient(app)
-
-    @patch("backend.main.get_model")
-    def test_transcription_error(self, mock_model):
-        mock_model.side_effect = Exception("Model failed")
-        audio_data = io.BytesIO(b"\x00" * 1000)
-        response = self.client.post(
-            "/voice",
-            files={"file": ("voice.wav", audio_data, "audio/wav")}
-        )
-        data = response.json()
-        self.assertIn("error", data)
+        self.assertEqual(response.json()["session_id"], "existing-session")
+        mock_workflow.assert_awaited_once_with("continue our trip", "existing-session")
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTranscriptionOnly(unittest.TestCase):
+    @patch("backend.main.run_workflow", new_callable=AsyncMock)
+    @patch("backend.main.get_model")
+    def test_transcription_only_does_not_execute_or_create_session(self, get_model, workflow):
+        get_model.return_value = _whisper_model("Schedule a meeting tomorrow")
+        with patch("backend.main.start_session") as start_session:
+            response = TestClient(app).post(
+                "/voice", files={"file": ("voice.webm", b"audio", "audio/webm")},
+                data={"transcribe_only": "true"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["text"], "Schedule a meeting tomorrow")
+        self.assertFalse(response.json()["workflow_executed"])
+        workflow.assert_not_awaited()
+        start_session.assert_not_called()

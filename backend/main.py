@@ -1,16 +1,20 @@
-from fastapi import FastAPI, UploadFile, File, Request, BackgroundTasks
+from fastapi import FastAPI, UploadFile, File, Form, Request, BackgroundTasks
 from contextlib import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pathlib import Path
+import sys
+
+# Avoid loading a second OpenMP runtime through the optional torch dependency.
+sys.modules.setdefault("torch", None)
+from faster_whisper import WhisperModel
 from llm.ollama_client import generate_response
 from google_service.gmail_client import GmailClient
 from google_service.mail_generator import MailGenerator
 from google_service.travel_planner import plan_trip
 from intent_workflow import IntentClassifier
 from calendar_store import get_events, create_event, bulk_create_events, update_event, delete_event
-from faster_whisper import WhisperModel
 from graph.working_memory import (
     init_db as init_working_memory,
     cleanup_expired_messages,
@@ -28,6 +32,7 @@ import re
 from datetime import datetime, timedelta
 import logging
 import os
+import threading
 
 # Ollama uses the M1 Pro's Metal GPU automatically. Do not set num_gpu=0 or an
 # invalid visible-device override here; both force CPU inference.
@@ -153,6 +158,7 @@ app.add_middleware(
 
 # Load whisper model lazily
 model = None
+_model_lock = threading.Lock()
 
 # Initialize Gmail client (lazy initialization)
 gmail_client = None
@@ -160,9 +166,14 @@ gmail_client = None
 def get_model():
     global model
     if model is None:
-        logger.info("Loading Whisper model on CPU...")
-        model = WhisperModel("base", device="cpu", compute_type="int8")
-        logger.info("Whisper model loaded successfully")
+        # Two near-simultaneous microphone requests must not load two copies of
+        # Whisper. Apart from wasting memory, duplicate CTranslate2/OpenMP model
+        # initialization can fail on constrained machines.
+        with _model_lock:
+            if model is None:
+                logger.info("Loading Whisper model on CPU...")
+                model = WhisperModel("base", device="cpu", compute_type="int8")
+                logger.info("Whisper model loaded successfully")
     return model
 
 def get_gmail_client():
@@ -868,22 +879,72 @@ async def process_intent(payload: dict):
             "workflow_executed": False
         }
 
+_AUDIO_SUFFIXES = {
+    "audio/webm": ".webm",
+    "audio/mp4": ".m4a",
+    "audio/x-m4a": ".m4a",
+    "audio/ogg": ".ogg",
+    "audio/wav": ".wav",
+    "audio/x-wav": ".wav",
+    "audio/mpeg": ".mp3",
+}
+
+
+def _uploaded_audio_suffix(file: UploadFile) -> str:
+    """Choose a decoder-friendly suffix from the browser's real media type.
+
+    MediaRecorder normally produces WebM/Opus in Chrome and MP4/AAC in Safari.
+    Treating either byte stream as a WAV file makes decoding platform-dependent.
+    """
+    media_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+    if media_type in _AUDIO_SUFFIXES:
+        return _AUDIO_SUFFIXES[media_type]
+    supplied = Path(file.filename or "").suffix.lower()
+    return supplied if supplied in set(_AUDIO_SUFFIXES.values()) else ".audio"
+
+
 @app.post("/voice")
-async def voice(file: UploadFile = File(...)):
+async def voice(file: UploadFile = File(...), session_id: str | None = Form(None),
+                transcribe_only: bool = Form(False)):
     tmp_path = None
     try:
         logger.info(f"Received voice file: {file.filename}")
-        
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp:
-            content = await file.read()
+
+        content = await file.read()
+        if not content:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "text": "",
+                    "reply": "No audio was received. Please record and try again.",
+                    "error": "empty audio upload",
+                    "intent": None,
+                    "workflow_executed": False,
+                },
+            )
+
+        suffix = _uploaded_audio_suffix(file)
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
             tmp.write(content)
             tmp_path = tmp.name
-        
-        logger.info(f"Transcribing audio from {tmp_path}")
-        model_instance = get_model()
-        segments, info = model_instance.transcribe(tmp_path, language="en")
-        user_text = "".join([segment.text for segment in segments]).strip()
-        
+
+        logger.info("Transcribing %s audio from %s", file.content_type, tmp_path)
+
+        # Model loading and segment iteration are CPU-bound. Keep them off the
+        # FastAPI event loop so the UI and other requests remain responsive.
+        def _transcribe() -> str:
+            model_instance = get_model()
+            segments, _ = model_instance.transcribe(
+                tmp_path,
+                language="en",
+                vad_filter=True,
+            )
+            return " ".join(
+                segment.text.strip() for segment in segments if segment.text.strip()
+            ).strip()
+
+        user_text = await asyncio.to_thread(_transcribe)
+
         logger.info(f"Transcribed text: {user_text}")
 
         if not user_text:
@@ -894,11 +955,15 @@ async def voice(file: UploadFile = File(...)):
                 "workflow_executed": False
             }
 
+        if transcribe_only:
+            return {"text": user_text, "workflow_executed": False}
+
         # Run the transcript through the LangGraph workflow — same brain as text chat
         # (MCP agent executes Gmail/Meet/calendar actions; travel via its pipeline).
-        from graph.working_memory import start_session
-        session_id = start_session()
-        final_state = await run_workflow(user_text, session_id)
+        from graph.working_memory import init_db, start_session
+        init_db()
+        active_session_id = start_session(session_id)
+        final_state = await run_workflow(user_text, active_session_id)
         mo = final_state.get("module_output", {}) or {}
         reply = mo.get("formatted") or mo.get("response") or "Done."
         logger.info(f"Voice command handled: intent={final_state.get('intent')}")
@@ -906,7 +971,7 @@ async def voice(file: UploadFile = File(...)):
             "text": user_text,
             "reply": reply,
             "intent": final_state.get("intent"),
-            "session_id": final_state.get("session_id", session_id),
+            "session_id": final_state.get("session_id", active_session_id),
             "workflow_executed": True,
         }
     except Exception as e:

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..700;1,14..32,300..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=16" />
+  <link rel="stylesheet" href="/static/style.css?v=17" />
 </head>
 <body>
   <div class="app-shell" id="app-shell">
@@ -122,14 +122,6 @@
               <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
             </svg>
           </button>
-          <button class="ctrl-btn btn-voice" id="mic-btn" title="Voice input" aria-label="Voice input">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="9" y="2" width="6" height="11" rx="3"></rect>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-              <line x1="12" y1="19" x2="12" y2="22"></line>
-              <line x1="8" y1="22" x2="16" y2="22"></line>
-            </svg>
-          </button>
           <button class="ctrl-btn" id="voice-mute-btn" title="Toggle voice reply" aria-label="Toggle voice reply">
             <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -172,8 +164,17 @@
         <div class="chat-container" id="chat-container"></div>
 
         <div class="input-area">
+          <div id="voice-status" class="voice-status" role="status" aria-live="polite"></div>
           <div class="input-wrapper">
             <input type="text" id="user-input" placeholder="Ask OrbixAI anything…" autocomplete="off" aria-label="Chat input" />
+            <button type="button" class="composer-mic" id="mic-btn" data-state="off" title="Turn microphone on" aria-label="Turn microphone on" aria-pressed="false" aria-describedby="voice-status">
+              <svg class="icon-mic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>
+              </svg>
+              <svg class="icon-mic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m2 2 20 20M9 9v3a3 3 0 0 0 5.1 2.1M9 5V4a3 3 0 0 1 6 0v7M5 10v2a7 7 0 0 0 12 4.9M19 10v2c0 .5-.1 1-.2 1.5M12 19v3M8 22h8"/>
+              </svg>
+            </button>
             <button class="send-btn" id="send-btn" title="Send" aria-label="Send message">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -328,6 +329,7 @@
   </div>
   <div class="modal-overlay" id="event-modal-overlay"></div>
 
-  <script src="/static/script.js?v=20"></script>
+  <script src="/static/voice-input.js?v=1"></script>
+  <script src="/static/script.js?v=21"></script>
 </body>
 </html>
