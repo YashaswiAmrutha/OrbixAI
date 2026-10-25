@@ -4,9 +4,8 @@ const API_BASE = window.location.protocol === "file:"
 
 // ── Core state ───────────────────────────────────────────────────────────────
 // ── Core state ───────────────────────────────────────────────────────────────
-let mediaRecorder;
-let audioChunks  = [];
-let isRecording  = false;
+let chatRequestInProgress = false;
+let voiceInput;
 let voiceMuted   = false;
 let emailRefreshInterval = null;
 let healthCheckInterval  = null;
@@ -77,7 +76,7 @@ if (themeToggleBtn) themeToggleBtn.addEventListener("click", toggleTheme);
 if (voiceMuteBtn)   voiceMuteBtn.addEventListener("click", toggleVoiceMute);
 if (sendBtn)        sendBtn.addEventListener("click", sendMessage);
 if (userInput)      userInput.addEventListener("keypress", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
-if (micBtn)         micBtn.addEventListener("click", startVoice);
+
 
 if (mailRefreshBtn) mailRefreshBtn.addEventListener("click", () => fetchEmails(true));
 if (mailToggleBtn)  mailToggleBtn.addEventListener("click", toggleMailWidget);
@@ -226,9 +225,12 @@ function collapseThinking() {
 }
 
 // ── Chat / Send ───────────────────────────────────────────────────────────────
-async function sendMessage() {
+async function sendMessage(fromVoice = false) {
+  if (chatRequestInProgress) return;
   const message = userInput.value.trim();
   if (!message) return;
+  if (fromVoice !== true) voiceInput?.stop();
+  chatRequestInProgress = true;
 
   const hero = document.getElementById("welcome-hero");
   if (hero) hero.remove();
@@ -321,64 +323,33 @@ async function sendMessage() {
     collapseThinking();
     addMessage("Connection error. Please check if the backend is running.", "assistant");
   } finally {
+    chatRequestInProgress = false;
     sendBtn.disabled = false;
     if (userInput) userInput.focus();
   }
 }
 
 // ── Voice ─────────────────────────────────────────────────────────────────────
-async function startVoice() {
-  if (isRecording) {
-    mediaRecorder.stop();
-    micBtn.classList.remove("recording");
-    isRecording = false;
-    return;
-  }
-  try {
-    audioChunks = [];
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    mediaRecorder = new MediaRecorder(stream);
-
-    micBtn.classList.add("recording");
-    isRecording = true;
-
-    mediaRecorder.ondataavailable = (event) => { audioChunks.push(event.data); };
-
-    mediaRecorder.onstop = async () => {
-      const audioBlob = new Blob(audioChunks, { type: "audio/wav" });
-      const formData  = new FormData();
-      formData.append("file", audioBlob, "voice.wav");
-
-      showThinking();
-      addThinkingStep("Processing voice…");
-
-      try {
-        const response = await fetch(`${API_BASE}/voice`, { method: "POST", body: formData });
-        const data = await response.json();
-        collapseThinking();
-        if (data.intent)  addStatusMessage(`Intent: ${data.intent.replace(/_/g, " ")}`);
-        if (data.text)    addMessage(data.text, "user");
-        if (data.reply)   { addMessage(data.reply, "assistant"); speak(data.reply); }
-      } catch (error) {
-        collapseThinking();
-        addMessage("Error processing voice. Please try again.", "assistant");
-      }
-      stream.getTracks().forEach((track) => track.stop());
-    };
-
-    mediaRecorder.start();
-    setTimeout(() => {
-      if (isRecording && mediaRecorder.state !== "inactive") {
-        mediaRecorder.stop();
-        micBtn.classList.remove("recording");
-        isRecording = false;
-      }
-    }, 10000);
-  } catch (error) {
-    addMessage("Microphone access denied. Please check permissions.", "assistant");
-    micBtn.classList.remove("recording");
-    isRecording = false;
-  }
+if (micBtn && userInput) {
+  voiceInput = new VoiceInput({
+    button: micBtn, input: userInput, status: document.getElementById("voice-status"),
+    submit: () => sendMessage(true),
+    isBusy: () => chatRequestInProgress,
+    transcribe: async (blob) => {
+      const form = new FormData();
+      const extension = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+      form.append("file", blob, `voice.${extension}`);
+      form.append("transcribe_only", "true");
+      const response = await fetch(`${API_BASE}/voice`, { method: "POST", body: form });
+      const result = await response.json();
+      if (!response.ok || result.error) throw new Error(result.error || "Transcription failed.");
+      return result.text || "";
+    },
+  });
+  window.addEventListener("pagehide", () => voiceInput.stop());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) voiceInput.stop();
+  });
 }
 
 function speak(text) {
@@ -1238,6 +1209,7 @@ function showWelcomeHero() {
 // instead of the current one — a real local-model context-tracking limit that
 // giving the user an easy way to start fresh sidesteps entirely.
 function startNewChat() {
+  voiceInput?.stop();
   chatSessionId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
       : "s-" + Date.now() + "-" + Math.random().toString(36).slice(2);
   localStorage.setItem("orbix-session", chatSessionId);
