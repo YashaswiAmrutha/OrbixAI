@@ -38,3 +38,5 @@ langgraph
 # entire travel-planning branch — down at import time.
 amadeus
 google-search-results
+pywebview>=5.3
+psutil>=5.9

@@ -141,6 +141,9 @@ def _release_model(model_id: str) -> bool:
         subprocess.run(
             ["ollama", "stop", model_id],
             capture_output=True, timeout=120, stdin=subprocess.DEVNULL,
+            # Without this the console app pops a window on every model switch.
+            # Harmless from a terminal, visible as a flash under desktop.py.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         logger.info("Released previous model %s from memory", model_id)
         return True

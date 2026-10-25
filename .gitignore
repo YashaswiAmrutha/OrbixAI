@@ -52,6 +52,9 @@ models/
 *.zip
 *.tar
 *.gz
+# Research-paper drafts and their PDFs (~55 MB). Local working material, not
+# part of the app or its deployment.
+papers/
 
 ############################
 # AUDIO FILES (optional)

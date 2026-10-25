@@ -58,7 +58,10 @@ def run_command(command: str, workdir: str = "") -> dict:
     cwd = (workdir or os.environ.get("ORBIX_SHELL_WORKDIR", "") or None)
     try:
         proc = subprocess.run(cmd, shell=True, capture_output=True, text=True,
-                              timeout=_TIMEOUT, cwd=cwd)
+                              timeout=_TIMEOUT, cwd=cwd,
+                              # Suppress the console window this would otherwise
+                              # flash on every shell tool call under desktop.py.
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         return {"error": f"command timed out after {_TIMEOUT}s"}
     except Exception as e:  # noqa: BLE001

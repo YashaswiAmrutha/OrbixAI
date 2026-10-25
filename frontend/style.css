@@ -331,7 +331,18 @@ svg { display: block; }
 .agenda-time { font-size: 10.5px; color: var(--txt3); font-variant-numeric: tabular-nums; }
 
 /* ─── CENTER CHAT ───────────────────────────────────────────────────────── */
-.chat-main { min-width: 0; display: flex; flex-direction: column; height: 100vh; }
+/* container-type lets .top-nav respond to THIS COLUMN's width rather than the
+   viewport's. The nav sits in the middle grid track, so at a 1440px viewport it
+   only gets ~640px — a viewport media query cannot see that and the nav's ~770px
+   of controls overflowed into the tab labels. */
+.chat-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  container-type: inline-size;
+  container-name: chatcol;
+}
 
 .chat-header {
   flex-shrink: 0;
@@ -1066,6 +1077,7 @@ body.light-mode ::-webkit-calendar-picker-indicator { filter: none; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 11px 24px;
   background: var(--bg2);
   border-bottom: 1px solid var(--border);
@@ -1079,6 +1091,7 @@ body.light-mode ::-webkit-calendar-picker-indicator { filter: none; }
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   padding: 3px;
+  flex-shrink: 0;
 }
 .nav-seg-btn {
   display: inline-flex;
@@ -1094,6 +1107,7 @@ body.light-mode ::-webkit-calendar-picker-indicator { filter: none; }
   letter-spacing: -0.005em;
   border-radius: var(--r-sm);
   cursor: pointer;
+  white-space: nowrap;
   transition: background var(--t), color var(--t);
 }
 .nav-seg-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
@@ -1101,8 +1115,12 @@ body.light-mode ::-webkit-calendar-picker-indicator { filter: none; }
 .nav-seg-btn.active { background: var(--surface); color: var(--txt1); box-shadow: inset 0 0 0 1px var(--border2); }
 .nav-seg-btn.active svg { color: var(--accent-text); }
 
-.nav-controls { display: flex; align-items: center; gap: 8px; }
-.nav-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* Both sides must refuse to shrink. With neither pinned, a narrow window let
+   flexbox compress them until the tab labels clipped ("Integrations" → "Int")
+   and the model select rode on top of them. Pinned + a gap on .top-nav, the two
+   groups can crowd the edge but can never overlap each other. */
+.nav-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.nav-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 0; }
 
 /* ─── PANEL COLLAPSE ────────────────────────────────────────────────────── */
 .panel-toggle-btn svg { width: 17px; height: 17px; }
@@ -1382,4 +1400,23 @@ body.light-mode .composer-mic:not([data-state="off"]) { color: #15803d; }
 }
 @media (prefers-reduced-motion: reduce) {
   .composer-mic[data-state="listening"] { animation: none; border-color: #22c55e; }
+}
+
+/* ─── NAV: ADAPT TO THE CENTRE COLUMN ───────────────────────────────────────
+   Must live at the end of the file: these share specificity with the base
+   .ctrl-select / .nav-seg-btn rules above, so source order is what makes them
+   win. Queried against .chat-main (container: chatcol), not the viewport — the
+   nav sits in the middle grid track and only gets ~640px of a 1440px window,
+   which a viewport media query cannot see. Both tab buttons keep their title=
+   tooltips and role=tab when the text is dropped. */
+@container chatcol (max-width: 820px) {
+  .nav-seg-btn span { display: none; }
+  .nav-seg-btn { padding: 6px 9px; }
+  .ctrl-select { max-width: 150px; font-size: 12px; }
+}
+@container chatcol (max-width: 640px) {
+  .ctrl-select { max-width: 112px; }
+  .top-nav { padding-left: 14px; padding-right: 14px; gap: 8px; }
+  .nav-controls { gap: 5px; }
+  .nav-left { gap: 6px; }
 }
