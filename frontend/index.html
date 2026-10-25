@@ -7,12 +7,51 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..700;1,14..32,300..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=25" />
+  <link rel="stylesheet" href="/static/style.css?v=27" />
 </head>
 <body>
   <div class="app-shell" id="app-shell">
 
     <!-- ===== LEFT PANEL ===== -->
+    <!-- Rail: the vertical wordmark is the app's identity, so the top bar never
+         repeats the name and is free to be pure instrumentation. The view tabs
+         and both panel toggles move here unchanged - switchView() binds to the
+         .nav-seg-btn class and data-view, not to their position. -->
+    <nav class="rail" aria-label="Sections">
+      <div class="rail-mark" aria-hidden="true">O</div>
+      <div class="rail-wordmark" aria-hidden="true">OrbixAI</div>
+      <div class="rail-rule" aria-hidden="true"></div>
+      <div class="rail-views" role="tablist" aria-label="Views">
+        <button class="nav-seg-btn active" id="nav-chat" data-view="chat" role="tab" aria-selected="true" title="Assistant">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="8" width="18" height="12" rx="3"></rect>
+            <path d="M12 8V4M8 4h8"></path>
+            <circle cx="9" cy="14" r="1.2" fill="currentColor" stroke="none"></circle>
+            <circle cx="15" cy="14" r="1.2" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span>Assistant</span>
+        </button>
+        <button class="nav-seg-btn" id="nav-mcp" data-view="mcp" role="tab" aria-selected="false" title="Integrations">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="currentColor" stroke="none"></polygon>
+          </svg>
+          <span>Integrations</span>
+        </button>
+      </div>
+      <div class="rail-rule" aria-hidden="true"></div>
+      <button class="ctrl-btn panel-toggle-btn" id="left-panel-toggle" title="Toggle left panel" aria-label="Toggle left panel" aria-expanded="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="9" y1="4" x2="9" y2="20"></line>
+        </svg>
+      </button>
+      <button class="ctrl-btn panel-toggle-btn" id="right-panel-toggle" title="Toggle right panel" aria-label="Toggle right panel" aria-expanded="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="15" y1="4" x2="15" y2="20"></line>
+        </svg>
+      </button>
+      <div class="rail-ticks" aria-hidden="true"></div>
+    </nav>
+
     <aside class="left-panel" id="left-panel">
       <div class="panel-logo">
         <div class="logo-mark">O</div>
@@ -83,39 +122,32 @@
 
       <!-- Premium static nav -->
       <nav class="top-nav" aria-label="Primary">
-        <div class="nav-left">
-          <button class="ctrl-btn panel-toggle-btn" id="left-panel-toggle" title="Toggle left panel" aria-label="Toggle left panel" aria-expanded="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="9" y1="4" x2="9" y2="20"></line>
-            </svg>
-          </button>
-          <div class="nav-seg" role="tablist" aria-label="Views">
-            <button class="nav-seg-btn active" id="nav-chat" data-view="chat" role="tab" aria-selected="true" title="Assistant">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="8" width="18" height="12" rx="3"></rect>
-                <path d="M12 8V4M8 4h8"></path>
-                <circle cx="9" cy="14" r="1.2" fill="currentColor" stroke="none"></circle>
-                <circle cx="15" cy="14" r="1.2" fill="currentColor" stroke="none"></circle>
-              </svg>
-              <span>Assistant</span>
-            </button>
-            <button class="nav-seg-btn" id="nav-mcp" data-view="mcp" role="tab" aria-selected="false" title="Integrations">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="currentColor" stroke="none"></polygon>
-              </svg>
-              <span>Integrations</span>
-            </button>
+        <div class="readouts">
+          <div class="ro ro-model">
+            <span class="ro-k">Model</span>
+            <select class="ctrl-select" id="model-select" title="Active agent model" aria-label="Active agent model">
+              <!-- Keep a usable local catalog in the page itself. JavaScript refreshes
+                   the active state from /model/list when the backend is available. -->
+              <option value="mistral:latest">Local — Mistral 7B</option>
+              <option value="llama3.1:8b">Base — Llama 3.1 8B</option>
+              <option value="gpraneeth555/llama-3-13k:latest">Fine-tuned — gpraneeth555/Llama-3-13k</option>
+              <option value="qwen3.5:9b">Qwen 3.5 9B</option>
+            </select>
+          </div>
+          <div class="ro">
+            <span class="ro-k">Memory</span>
+            <span class="ro-v"><i class="led" id="ro-mem-led"></i><span id="ro-mem">checking…</span></span>
+          </div>
+          <div class="ro ro-wide">
+            <span class="ro-k">Queue</span>
+            <span class="ro-v" id="ro-queue">—</span>
+          </div>
+          <div class="ro ro-wide">
+            <span class="ro-k">Session</span>
+            <span class="ro-v" id="ro-session">00:00:00</span>
           </div>
         </div>
         <div class="nav-controls">
-          <select class="ctrl-select" id="model-select" title="Active agent model" aria-label="Active agent model">
-            <!-- Keep a usable local catalog in the page itself. JavaScript refreshes
-                 the active state from /model/list when the backend is available. -->
-            <option value="mistral:latest">Local — Mistral 7B</option>
-            <option value="llama3.1:8b">Base — Llama 3.1 8B</option>
-            <option value="gpraneeth555/llama-3-13k:latest">Fine-tuned — gpraneeth555/Llama-3-13k</option>
-            <option value="qwen3.5:9b">Qwen 3.5 9B</option>
-          </select>
           <button class="ctrl-btn" id="new-chat-btn" title="New chat" aria-label="Start a new chat">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 20h9"></path>
@@ -144,11 +176,6 @@
             </svg>
             <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-            </svg>
-          </button>
-          <button class="ctrl-btn panel-toggle-btn" id="right-panel-toggle" title="Toggle right panel" aria-label="Toggle right panel" aria-expanded="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="15" y1="4" x2="15" y2="20"></line>
             </svg>
           </button>
         </div>
@@ -330,6 +357,6 @@
   <div class="modal-overlay" id="event-modal-overlay"></div>
 
   <script src="/static/voice-input.js?v=1"></script>
-  <script src="/static/script.js?v=22"></script>
+  <script src="/static/script.js?v=23"></script>
 </body>
 </html>

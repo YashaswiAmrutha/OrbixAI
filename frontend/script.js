@@ -595,16 +595,57 @@ async function handleMailSubmit(e) {
 }
 
 // ── Backend Health Check ──────────────────────────────────────────────────────
+// ── Instrument bar readouts ───────────────────────────────────────────────
+// Every value here is measured, never decorative: the memory lamp reports what
+// /memory/health actually says about Neo4j, and the queue is the real pending
+// extraction backlog. A status bar that can only show green is just ornament.
+const SESSION_STARTED = Date.now();
+
+function renderSessionClock() {
+  const el = document.getElementById("ro-session");
+  if (!el) return;
+  const s = Math.floor((Date.now() - SESSION_STARTED) / 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  el.textContent = `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+}
+
+async function refreshReadouts() {
+  const led = document.getElementById("ro-mem-led");
+  const txt = document.getElementById("ro-mem");
+  const q   = document.getElementById("ro-queue");
+  if (!led || !txt) return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const r = await fetch(`${API_BASE}/memory/health`, { signal: controller.signal });
+    clearTimeout(timeout);
+    const d = await r.json();
+    const up = !!d.neo4j_reachable;
+    led.className = up ? "led on" : "led warn";
+    txt.textContent = up ? "graph online" : "graph offline";
+    if (q && d.queue) q.textContent = `${d.queue.pending ?? 0} pending`;
+  } catch {
+    clearTimeout(timeout);
+    led.className = "led";
+    txt.textContent = "unreachable";
+    if (q) q.textContent = "—";
+  }
+}
+
 async function checkBackendHealth() {
   const controller = new AbortController();
   const timeout    = setTimeout(() => controller.abort(), 5000);
   try { await fetch(`${API_BASE}/health`, { signal: controller.signal }); clearTimeout(timeout); }
   catch { clearTimeout(timeout); }
+  // Folded into the existing 15s poll rather than adding a second timer.
+  refreshReadouts();
 }
 
 function startHealthCheck() {
   checkBackendHealth();
   healthCheckInterval = setInterval(checkBackendHealth, 15000);
+  renderSessionClock();
+  setInterval(renderSessionClock, 1000);
 }
 
 function stopHealthCheck() {

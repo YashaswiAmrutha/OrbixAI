@@ -147,7 +147,7 @@ svg { display: block; }
 /* ─── SHELL ─────────────────────────────────────────────────────────────── */
 .app-shell {
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(0, 1.6fr) minmax(330px, 1fr);
+  grid-template-columns: 56px minmax(280px, 1fr) minmax(0, 1.6fr) minmax(330px, 1fr);
   height: 100vh;
   position: relative;
   z-index: 1;
@@ -1076,16 +1076,16 @@ body.light-mode ::-webkit-calendar-picker-indicator { filter: none; }
 
 /* ─── RESPONSIVE ────────────────────────────────────────────────────────── */
 @media (max-width: 1240px) {
-  .app-shell { grid-template-columns: minmax(250px, 0.9fr) minmax(0, 1.5fr) minmax(300px, 0.95fr); }
+  .app-shell { grid-template-columns: 56px minmax(250px, 0.9fr) minmax(0, 1.5fr) minmax(300px, 0.95fr); }
 }
 @media (max-width: 1024px) {
-  .app-shell { grid-template-columns: 1fr 1.4fr; }
+  .app-shell { grid-template-columns: 56px 1fr 1.4fr; }
   .left-panel { display: none; }
   .chat-container { padding: 22px 6%; }
   .input-area { padding: 10px 6% 18px; }
 }
 @media (max-width: 700px) {
-  .app-shell { grid-template-columns: 1fr; }
+  .app-shell { grid-template-columns: 56px 1fr; }
   .right-panel { display: none; }
   .chat-container { padding: 18px 4%; }
   .input-area { padding: 8px 4% 16px; }
@@ -1148,13 +1148,13 @@ body.light-mode ::-webkit-calendar-picker-indicator { filter: none; }
 .panel-toggle-btn[aria-expanded="false"] { color: var(--accent-text); border-color: var(--accent-line); }
 
 .app-shell.left-collapsed {
-  grid-template-columns: 0 minmax(0, 1.6fr) minmax(330px, 1fr);
+  grid-template-columns: 56px 0 minmax(0, 1.6fr) minmax(330px, 1fr);
 }
 .app-shell.right-collapsed {
-  grid-template-columns: minmax(280px, 1fr) minmax(0, 1.6fr) 0;
+  grid-template-columns: 56px minmax(280px, 1fr) minmax(0, 1.6fr) 0;
 }
 .app-shell.left-collapsed.right-collapsed {
-  grid-template-columns: 0 minmax(0, 1fr) 0;
+  grid-template-columns: 56px 0 minmax(0, 1fr) 0;
 }
 .app-shell.left-collapsed .left-panel,
 .app-shell.right-collapsed .right-panel {
@@ -1636,3 +1636,104 @@ body {
 @media (max-width: 900px) {
   .welcome-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ═══ RAIL ══════════════════════════════════════════════════════════════════
+   Identity and navigation share one 56px edge. Because the wordmark lives
+   here, the top bar never repeats the product name and is free to carry
+   nothing but instrumentation.
+   ══════════════════════════════════════════════════════════════════════════ */
+.rail {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 0 10px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  z-index: 3;
+}
+.rail-mark {
+  width: 26px; height: 26px;
+  background: var(--accent);
+  display: grid; place-items: center;
+  font-family: var(--mono);
+  font-weight: 700; font-size: 13px;
+  color: #0b0c0e;
+  border-radius: var(--r-md);
+}
+.rail-wordmark {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--mono);
+  font-weight: 500; font-size: 9.5px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--txt3);
+  margin: 10px 0 4px;
+}
+.rail-rule { width: 18px; height: 1px; background: var(--border2); margin: 8px 0 4px; flex: none; }
+.rail-views { display: contents; }
+/* Ruler ticks absorb the slack so the rail reads as a measured edge rather
+   than a column of buttons with a gap at the bottom. */
+.rail-ticks {
+  flex: 1; width: 100%; min-height: 16px; margin-top: 8px;
+  background-image: repeating-linear-gradient(to bottom, var(--hairline) 0 1px, transparent 1px 14px);
+}
+/* In the rail the buttons are icon-only; the <span> stays for screen readers
+   and each button already carries a title. */
+.rail .nav-seg-btn { padding: 0; width: 34px; height: 34px; justify-content: center; border-radius: var(--r-md); }
+.rail .nav-seg-btn span { display: none; }
+.rail .nav-seg-btn.active { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border2); }
+.rail .ctrl-btn { width: 34px; height: 34px; }
+
+/* ═══ INSTRUMENT BAR ════════════════════════════════════════════════════════
+   Readouts sit IN the bar on one baseline — label over value, each in its own
+   cell with a hairline divider — rather than floating in a bordered box.
+   ══════════════════════════════════════════════════════════════════════════ */
+.top-nav { padding: 0 0 0 0; height: 52px; gap: 0; }
+.readouts { display: flex; align-items: stretch; flex: 1; min-width: 0; overflow: hidden; }
+.ro {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  padding: 0 15px;
+  border-right: 1px solid var(--hairline);
+  flex: none; min-width: 0;
+}
+.ro-k {
+  font-family: var(--mono);
+  font-weight: 500; font-size: 8.5px;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--txt3);
+  line-height: 1;
+}
+.ro-v {
+  font-family: var(--mono);
+  font-weight: 500; font-size: 11.5px;
+  color: var(--txt1);
+  display: flex; align-items: center; gap: 6px;
+  white-space: nowrap; line-height: 1;
+}
+.led { width: 5px; height: 5px; border-radius: 50%; flex: none; background: var(--txt3); }
+.led.on   { background: var(--green); box-shadow: 0 0 6px rgba(63,185,80,0.7); }
+.led.warn { background: var(--amber); box-shadow: 0 0 6px rgba(207,180,58,0.6); }
+
+/* The model select IS the first readout's value, so switching stays one click
+   while reading as instrumentation: no border, no control chrome. */
+.ro-model .ctrl-select {
+  height: auto; padding: 0; border: 0; background: none;
+  color: var(--txt1); font-size: 11.5px; max-width: 168px;
+  line-height: 1; cursor: pointer;
+}
+.ro-model .ctrl-select:hover { background: none; border: 0; color: var(--accent-text); }
+.nav-controls { padding-right: 10px; border-left: 1px solid var(--hairline); padding-left: 10px; }
+
+/* Narrow columns drop the least load-bearing readouts rather than squeezing
+   every cell until the values truncate. */
+@container chatcol (max-width: 560px) { .ro-wide { display: none; } }
+@container chatcol (max-width: 460px) { .ro-model .ctrl-select { max-width: 112px; } }
+
+/* The rail carries the mark and wordmark now, so the left panel's own logo
+   block is a second copy of the same identity 56px away. Hidden rather than
+   deleted: the markup stays if the rail is ever turned off. */
+.panel-logo { display: none; }
