@@ -30,7 +30,7 @@ cd OrbixAI
 
 ---
 
-## Path A — Desktop app (recommended)
+## Desktop app (recommended)
 
 ### 1. Install Ollama
 
@@ -115,65 +115,6 @@ and nothing is ever remembered:
 # .env
 ORBIX_EXTRACT_MODEL=llama3.2:3b
 ```
-
----
-
-## Path B — Docker
-
-Needs Docker Desktop (<https://www.docker.com/products/docker-desktop/>) and nothing else.
-
-```bash
-cp .env.docker.example .env      # then edit it and set NEO4J_PASSWORD
-docker compose up -d
-```
-
-Open <http://localhost:8001>.
-
-Pull a model into the Ollama container once the stack is up:
-
-```bash
-docker exec -it orbix-ollama ollama pull llama3.1:8b
-```
-
-Create the graph indexes once:
-
-```bash
-docker exec -it orbix-backend python backend/graph/init_schema.py
-```
-
-Notes:
-
-- `NEO4J_PASSWORD` is applied only when the database volume is **first** created.
-  Changing it later does nothing unless you run `docker compose down -v` (which
-  deletes the graph).
-- The project directory is mounted at `/workspace` — that is the container's entire
-  view of your disk, and what the file and git tools can reach. Narrow it in
-  `docker-compose.yml` if that is more than you want exposed.
-- No microphone. Voice input needs Path A.
-
----
-
-## Optional: Gmail, Calendar and Meet
-
-Skip this and everything else still works; Gmail features show a "not set up" notice.
-
-1. Open <https://console.cloud.google.com/> and create a project.
-2. **APIs & Services → Library**: enable **Gmail API** and **Google Calendar API**.
-3. **APIs & Services → OAuth consent screen**: set it up as **External**, and add
-   your own Google account under **Test users**.
-4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
-   - Application type: **Web application**
-   - Authorized redirect URI: `http://127.0.0.1:8001/auth/callback`
-5. Download the JSON and save it as **`backend/credentials.json`**.
-6. Restart OrbixAI, then visit <http://127.0.0.1:8001/auth/login> and sign in once.
-
-`credentials.json` and the `token.json` it produces are gitignored — they are your
-own credentials and must never be committed.
-
-If the redirect URI in Google Cloud does not match the port the app serves on, sign-in
-fails with `redirect_uri_mismatch`. The app serves on **8001**. To use a different
-port, set `GOOGLE_REDIRECT_URI` in `.env` to match what you registered.
-
 ---
 
 ## Optional: other integrations
