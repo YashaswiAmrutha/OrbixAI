@@ -2,7 +2,7 @@ from fastapi import FastAPI, UploadFile, File, Form, Request, BackgroundTasks
 from contextlib import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pathlib import Path
 import sys
 
@@ -268,7 +268,21 @@ def auth_login():
     client = get_gmail_client()
     if not client:
         return {"error": "Gmail client could not be created"}
-    auth_url, state = client.get_auth_url()
+    try:
+        auth_url, state = client.get_auth_url()
+    except FileNotFoundError as e:
+        # This is a full-page navigation, so a raised error strands the user on a
+        # bare "Internal Server Error" with no way back. Explain and offer a link.
+        return HTMLResponse(
+            "<body style='font:15px/1.6 system-ui;max-width:34rem;margin:12vh auto;"
+            "padding:0 1.5rem;color:#ededed;background:#17181a'>"
+            "<h2>Gmail is not set up on this machine</h2>"
+            f"<p>{e}</p>"
+            "<p>Everything else in OrbixAI works without it. Add the file and "
+            "restart to enable Gmail, Calendar and Meet.</p>"
+            "<p><a style='color:#7aa2f7' href='/'>Back to OrbixAI</a></p></body>",
+            status_code=503,
+        )
     return RedirectResponse(url=auth_url)
 
 @app.get("/auth/callback")

@@ -32,12 +32,12 @@ class GmailClient:
         self.credentials = None
         self.credentials_file = credentials_file
         self.token_file = token_file
-        # `uvicorn main:app` listens on port 8000 by default. Allow deployments
-        # to override the callback while keeping the local development command
-        # and the redirect URI registered in Google Cloud in sync.
+        # main.py serves on 8001, and 8001 is what is registered as the redirect
+        # URI in Google Cloud. Defaulting to 8000 meant any deployment without a
+        # GOOGLE_REDIRECT_URI in its environment failed with redirect_uri_mismatch.
         self.redirect_uri = redirect_uri or os.environ.get(
             'GOOGLE_REDIRECT_URI',
-            'http://127.0.0.1:8000/auth/callback'
+            'http://127.0.0.1:8001/auth/callback'
         )
         self._flow = None
         # In-memory email cache (avoids repeated full fetches on every 30s auto-refresh)
