@@ -19,56 +19,74 @@ html, body {
 
 /* ─── DESIGN TOKENS ─────────────────────────────────────────────────────── */
 :root {
-  /* Surfaces — flat, layered near-black */
-  --bg:       #08090b;   /* page */
-  --bg2:      #0b0c0f;   /* panels */
-  --bg3:      #0e1014;   /* cards / inputs base */
-  --surface:  #15171d;   /* hover / filled controls */
-  --surface2: #1b1e26;   /* nested hover */
+  /* Surfaces — cool-cast dark. Oxide Computer's shell is oklch(0.162 0.01 260),
+     a near-black carrying a deliberate blue cast rather than neutral grey; it
+     reads as anodised metal instead of "unstyled dark mode". */
+  --bg:       #070809;   /* page */
+  --bg2:      #0a0b0e;   /* panels */
+  --bg3:      #0d0f13;   /* cards / inputs base */
+  --surface:  #141821;   /* hover / filled controls */
+  --surface2: #1a1f29;   /* nested hover */
 
-  /* Hairlines & borders */
-  --border:   rgba(255,255,255,0.07);
-  --border2:  rgba(255,255,255,0.12);
-  --hairline: rgba(255,255,255,0.05);
+  /* Hairlines — three graded levels, after Linear's --color-line-tertiary /
+     -secondary / border-thin. One alpha for every edge flattens the structure;
+     three lets a panel edge, a divider and a focused control read differently.
+     Tinted toward slate so hairlines sit in the same family as the surfaces. */
+  --hairline: rgba(150,166,194,0.055);  /* internal dividers */
+  --border:   rgba(150,166,194,0.105);  /* component edges */
+  --border2:  rgba(150,166,194,0.185);  /* hover / emphasis */
 
   /* Text */
   --txt1:     #ededf1;
   --txt2:     #9aa0ab;
   --txt3:     #646a76;
 
-  /* Accent — single indigo→violet, used sparingly */
-  --accent:       #7c6cf0;
-  --accent-hover: #8b7df5;
-  --accent-press: #6c5ce3;
-  --accent-text:  #b9affb;        /* accent-colored text on dark */
-  --accent-soft:  rgba(124,108,240,0.13);
-  --accent-line:  rgba(124,108,240,0.40);
-  --accent-ring:  rgba(124,108,240,0.32);
+  /* Accent — sodium amber, the colour of an instrument backlight. Indigo/violet
+     is the default of every assistant UI (ChatGPT, Gemini, Claude, Copilot), so
+     it reads as "generic AI product" no matter how well the rest is built.
+     A warm signal against cool anodised surfaces is what makes this look like
+     equipment. This is one token group: revert these seven lines to go back. */
+  --accent:       #cf7430;
+  --accent-hover: #e08540;
+  --accent-press: #b0611f;
+  --accent-text:  #e9a76a;        /* accent-colored text on dark */
+  --accent-soft:  rgba(207,116,48,0.13);
+  --accent-line:  rgba(207,116,48,0.42);
+  --accent-ring:  rgba(207,116,48,0.34);
 
   /* Semantic */
   --green:     #3fb950;
   --green-text:#56d364;
-  --amber:     #d29922;
-  --amber-text:#e3b341;
+  /* Pushed yellower than stock #d29922: the accent is now amber, so a warning
+     at the old hue was indistinguishable from an ordinary accented control. */
+  --amber:     #cfb43a;
+  --amber-text:#e4cf5e;
   --red:       #f85149;
   --red-text:  #ff7b72;
   --blue-text: #6cb6ff;
 
   /* Event accents (kept distinct but muted) */
-  --ev-meeting: #7c6cf0;
+  --ev-meeting: #cf7430;   /* tracks --accent */
   --ev-travel:  #3fb950;
-  --ev-task:    #d29922;
+  --ev-task:    #cfb43a;   /* tracks --amber */
   --ev-general: #8b8f9a;
 
   /* Elevation — minimal */
   --sh-1: 0 1px 2px rgba(0,0,0,0.35);
   --sh-modal: 0 16px 48px rgba(0,0,0,0.55), 0 0 0 1px var(--border2);
 
-  /* Radii — tight & sharp */
-  --r-xs: 5px;
-  --r-sm: 6px;
-  --r-md: 8px;
-  --r-lg: 10px;
+  /* Radii — a machined chamfer, not a rounded corner. Oxide Computer uses 1-2px
+     almost exclusively; Teenage Engineering and U.S. Graphics use none at all
+     across entire pages. Dead 0px can read as unstyled, so 2-3px keeps the edge
+     deliberate while killing the soft "app bubble" look that 8-10px gives. */
+  --r-xs: 2px;
+  --r-sm: 2px;
+  --r-md: 3px;
+  --r-lg: 3px;
+
+  /* Already loaded by index.html and previously unused. Oxide puts mono on ~350
+     elements — on a technical tool, data in mono is the whole signature. */
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Motion — quick, calm */
   --t: 130ms cubic-bezier(0.25, 0.1, 0.25, 1);
@@ -89,16 +107,19 @@ body.light-mode {
   --txt2:     #565d6b;
   --txt3:     #878d99;
 
-  --accent:       #6457e6;
-  --accent-hover: #5849d6;
-  --accent-press: #4d3fc4;
-  --accent-text:  #5849d6;
-  --accent-soft:  rgba(100,87,230,0.10);
-  --accent-line:  rgba(100,87,230,0.35);
-  --accent-ring:  rgba(100,87,230,0.28);
+  /* Same sodium amber, dropped in lightness so it holds contrast on white.
+     Left at the old violet, the theme toggle snapped the whole app back to the
+     palette this redesign exists to get away from. */
+  --accent:       #a8541a;
+  --accent-hover: #934714;
+  --accent-press: #7d3c10;
+  --accent-text:  #8f4512;
+  --accent-soft:  rgba(168,84,26,0.10);
+  --accent-line:  rgba(168,84,26,0.35);
+  --accent-ring:  rgba(168,84,26,0.28);
 
   --green-text:#1a7f37;
-  --amber-text:#9a6700;
+  --amber-text:#7a6a00;   /* yellower, so a warning ≠ the amber accent */
   --red-text:  #cf222e;
   --blue-text: #0969da;
 
@@ -1412,11 +1433,105 @@ body.light-mode .composer-mic:not([data-state="off"]) { color: #15803d; }
 @container chatcol (max-width: 820px) {
   .nav-seg-btn span { display: none; }
   .nav-seg-btn { padding: 6px 9px; }
-  .ctrl-select { max-width: 150px; font-size: 12px; }
+  .ctrl-select { max-width: 176px; font-size: 11.5px; }
 }
 @container chatcol (max-width: 640px) {
-  .ctrl-select { max-width: 112px; }
+  .ctrl-select { max-width: 166px; font-size: 11px; }
   .top-nav { padding-left: 14px; padding-right: 14px; gap: 8px; }
   .nav-controls { gap: 5px; }
   .nav-left { gap: 6px; }
+}
+
+/* ═══ RUGGED LAYER ══════════════════════════════════════════════════════════
+   Appended last on purpose: these share specificity with the base component
+   rules above, so source order is what lets them win (same reason the nav
+   container queries live down here).
+
+   Each block names the reference it came from. The intent is equipment, not an
+   app: cool anodised surfaces, a warm signal colour, machined 2-3px edges,
+   hairline structure, and data set in mono.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 1 · TYPE METRIC — Linear ships body copy at negative tracking
+   (--text-regular-letter-spacing: -.011em) which tightens UI prose; mono then
+   gets POSITIVE tracking, the way Oxide sets GT America Mono at +0.336px.
+   Both U.S. Graphics and Linear land on the same 14/21 body metric. */
+body {
+  font-size: 14px;
+  line-height: 21px;
+  letter-spacing: -0.011em;
+}
+
+/* 2 · MICRO-LABELS — Teenage Engineering sets its uppercase labels at ~1.2px
+   tracking against lowercase body copy. The app already had uppercase labels in
+   12 places at seven different tracking values (0.4px, 0.5px, .05em, .06em,
+   .07em, .08em…); this makes them one component instead of twelve accidents. */
+.widget-title,
+.mcp-meta-label,
+.thinking-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--txt3);
+}
+
+/* 3 · DATA IN MONO — Oxide's signature. Numerals get tabular figures so the
+   calendar grid and counters stop shifting as values change. */
+.cal-day span,
+.cal-day-name,
+.cal-month-label,
+.today-date,
+.todo-count,
+.day-events-count,
+.mail-type-badge,
+.ctrl-select {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.cal-day-name {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--txt3);
+}
+.today-date { letter-spacing: -0.02em; }   /* mono is wide; claw some back */
+
+/* 4 · STATUS PILLS — squared off. A pill radius is the single strongest "web
+   app" tell; U.S. Graphics and Teenage Engineering use none anywhere. */
+.mail-type-badge,
+.todo-source-badge,
+.event-type-badge,
+.event-source-badge {
+  border-radius: 1px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* 5 · PANEL STRUCTURE — U.S. Graphics builds hierarchy from 1px rules and a
+   nearly flat type scale (its h1 is 16px, h2 14px) rather than from size jumps.
+   A rule under each panel header does the work a larger heading would. */
+.widget-header {
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 7px;
+}
+
+/* 6 · CONTROLS — hard-edged and tactile. The 1px inset highlight is how a
+   machined face catches light; it replaces the soft drop shadow entirely. */
+.ctrl-btn,
+.ctrl-select {
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.035);
+}
+.ctrl-btn:active { box-shadow: inset 0 1px 2px rgba(0,0,0,0.4); }
+
+/* 7 · FOCUS — a square 1px ring in the signal colour, not a soft glow.
+   Keyboard users get the same crispness as everything else. */
+:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
 }
