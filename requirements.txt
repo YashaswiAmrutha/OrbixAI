@@ -1,7 +1,4 @@
 # Host development dependencies.
-#
-# For the reproducible container build see requirements.docker.txt, which pins exact
-# versions and omits the three audio packages below (they need real audio hardware).
 
 fastapi
 uvicorn

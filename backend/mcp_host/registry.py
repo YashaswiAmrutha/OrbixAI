@@ -73,8 +73,9 @@ CATALOG: list[dict] = [
         "args": [_server("memory_server.py")],
         "config": [],
         "steps": [
-            "Start Neo4j (local Docker or Aura free tier)",
-            "Set NEO4J_URI / NEO4J_USERNAME / NEO4J_PASSWORD in backend/.env",
+            "Install Neo4j (Desktop or Community Edition) and start the database",
+            # graph/connection.py reads the ROOT .env (parents[2]), not backend/.env.
+            "Set neo4j_connection_url / neo4j_username / neo4j_password in the root .env",
             "Enable — recall/search/remember tools come online",
         ],
     },

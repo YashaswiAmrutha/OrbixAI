@@ -126,7 +126,7 @@ def _ollama_models() -> list[str] | None:
 def _bolt_target() -> tuple[str, int]:
     """Host/port the app will actually connect to, from the same env the backend
     reads. Probing a hardcoded 7687 reports "not running" for anyone who moved
-    the port (or runs the docker stack on an alternate host port)."""
+    the port."""
     uri = (os.environ.get("neo4j_connection_url")
            or os.environ.get("NEO4J_URI") or "")
     if uri:

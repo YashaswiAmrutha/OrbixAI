@@ -3,18 +3,7 @@
 OrbixAI is a local-first assistant. The language model, the knowledge graph and the
 app all run on your own machine — nothing is sent to a hosted LLM.
 
-Two ways to install. Pick one:
-
-| | [Path A — Desktop app](#path-a--desktop-app-recommended) | [Path B — Docker](#path-b--docker) |
-|---|---|---|
-| Best for | normal use, voice, microphone | servers, clean isolation |
-| Needs | Python 3.11, Ollama | Docker Desktop only |
-| Microphone / voice | yes | no (no audio device in container) |
-| Setup | guided window, picks a model for your RAM | one command |
-
----
-
-## Before you start (both paths)
+## Before you start
 
 - **Disk:** ~10 GB (the language model is 2–5 GB of that).
 - **RAM:** 8 GB minimum, 16 GB recommended. The setup screen hides models that
