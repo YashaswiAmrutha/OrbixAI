@@ -239,7 +239,14 @@ def extract_travel_calendar_events(itinerary: str, destination: str,
 
 @app.get("/")
 def serve_index():
-    return FileResponse(FRONTEND_DIR / "index.html")
+    # index.html must never be cached. Every asset it pulls is cache-busted with
+    # a ?v= query, but that scheme only works if the document naming those
+    # versions is itself re-fetched — a cached index.html keeps asking for the
+    # old ?v= forever, so a shipped CSS/JS fix silently never reaches the user.
+    return FileResponse(
+        FRONTEND_DIR / "index.html",
+        headers={"Cache-Control": "no-cache, must-revalidate"},
+    )
 
 @app.get("/auth/status")
 def auth_status():
