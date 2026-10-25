@@ -21,6 +21,13 @@ from llm.ollama_options import ollama_options
 logger = logging.getLogger(__name__)
 
 ORCHESTRATOR_MODEL = "gpraneeth555/Llama-3-13k:latest"
+# Default only. Read _orchestrator_model() instead of this constant: pinning a
+# model here made this module a SECOND, independent model selector alongside
+# llm/model_registry (which the UI toggle and agent.py both drive). Whenever the
+# two disagreed, one agent turn and one intent classification loaded a different
+# ~5.5 GB model and Ollama held both at once — 10.9 GB measured on a 16 GB
+# machine, which swaps and shows up as the Ollama console continuously loading
+# and evicting models.
 # Must be a locally-pulled tag — `ollama list` on this machine only has
 # llama3.2:latest (no "3b" tag), so the old "llama3.2:3b" here silently broke
 # this fallback (model-not-found) any time the fine-tuned model errored,
@@ -32,6 +39,20 @@ FALLBACK_MODEL     = "mistral:latest"
 # Leave num_gpu unset so Ollama auto-selects Metal on Apple Silicon.
 _OLLAMA_OPTIONS = ollama_options(temperature=0.1, num_predict=1024, num_ctx=4096)
 _CHAT_OPTIONS   = ollama_options(temperature=0.7, num_predict=1024, num_ctx=4096)
+
+
+def _orchestrator_model() -> str:
+    """The model the user actually selected, or ORCHESTRATOR_MODEL if unknown.
+
+    Imported lazily and defensively: model_registry reads/writes state on disk,
+    and intent classification must not start failing because that is unreadable.
+    """
+    try:
+        from llm.model_registry import get_active
+        return get_active() or ORCHESTRATOR_MODEL
+    except Exception as e:  # noqa: BLE001 - falls back to the historical default
+        logger.warning("[Orchestrator] falling back to %s (%s)", ORCHESTRATOR_MODEL, e)
+        return ORCHESTRATOR_MODEL
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -299,14 +320,15 @@ def orchestrate(user_query: str) -> dict:
     source   = "ollama_finetuned"
 
     # ── 1. Fine-tuned model (primary — always run this first) ─────────────
+    model = _orchestrator_model()
     try:
         resp     = ollama.chat(
-            model=ORCHESTRATOR_MODEL,
+            model=model,
             messages=[{"role": "user", "content": user_query}],
             options=_OLLAMA_OPTIONS,
         )
         raw_text = resp["message"]["content"].strip()
-        logger.info(f"[Orchestrator] {ORCHESTRATOR_MODEL} responded")
+        logger.info(f"[Orchestrator] {model} responded")
     except Exception as e:
         logger.warning(f"[Orchestrator] Fine-tuned model unavailable ({e})")
 
@@ -351,7 +373,10 @@ def chat_response(user_query: str) -> str:
     """
     import ollama
 
-    for model in (ORCHESTRATOR_MODEL, FALLBACK_MODEL):
+    # dict.fromkeys dedupes while keeping order: when the selected model IS the
+    # fallback, trying it twice would load nothing new but double the latency of
+    # the failure path.
+    for model in dict.fromkeys((_orchestrator_model(), FALLBACK_MODEL)):
         try:
             resp = ollama.chat(
                 model=model,

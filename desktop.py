@@ -23,8 +23,18 @@ import sys
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import webview
+
+# The backend reads Neo4j/Ollama settings from the root .env via python-dotenv.
+# The setup screen must read the same file or it reports on a different server
+# than the app will actually connect to.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+except ImportError:
+    pass
 
 ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT / "backend"
@@ -113,6 +123,53 @@ def _ollama_models() -> list[str] | None:
     return out
 
 
+def _bolt_target() -> tuple[str, int]:
+    """Host/port the app will actually connect to, from the same env the backend
+    reads. Probing a hardcoded 7687 reports "not running" for anyone who moved
+    the port (or runs the docker stack on an alternate host port)."""
+    uri = (os.environ.get("neo4j_connection_url")
+           or os.environ.get("NEO4J_URI") or "")
+    if uri:
+        parts = urlsplit(uri if "//" in uri else f"//{uri}")
+        if parts.hostname:
+            return parts.hostname, parts.port or NEO4J_BOLT[1]
+    return NEO4J_BOLT
+
+
+def _installed_from_registry() -> bool:
+    """Any Neo4j entry in the Windows uninstall registry.
+
+    Matching on folder names does not survive Neo4j's own renames: Desktop 2
+    installs to "Neo4j Desktop 2", not "Neo4j Desktop", so a path list silently
+    reported "not installed" on a machine that had it. The registry is what the
+    installer itself writes, so it holds for Desktop 1, 2 and whatever is next.
+    """
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+    except ImportError:
+        return False
+    roots = [
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+    ]
+    for hive, path in roots:
+        try:
+            with winreg.OpenKey(hive, path) as key:
+                for i in range(winreg.QueryInfoKey(key)[0]):
+                    try:
+                        with winreg.OpenKey(key, winreg.EnumKey(key, i)) as sub:
+                            name, _ = winreg.QueryValueEx(sub, "DisplayName")
+                    except OSError:
+                        continue
+                    if "neo4j" in str(name).lower():
+                        return True
+        except OSError:
+            continue
+    return False
+
+
 def neo4j_state() -> dict:
     """Running, and whether we could start it ourselves.
 
@@ -120,15 +177,21 @@ def neo4j_state() -> dict:
     pointed at. A Community/Enterprise server install puts `neo4j` on PATH and
     can be started for the user.
     """
-    desktop_dirs = [
-        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Neo4j Desktop",
-        Path(os.environ.get("ProgramFiles", "")) / "Neo4j Desktop",
-    ]
     cli = shutil.which("neo4j")
+    # Any versioned Program Files folder, for a portable/zip install that neither
+    # registers itself nor lands on PATH.
+    globbed = any(
+        True
+        for root in (os.environ.get("ProgramFiles", ""),
+                     os.environ.get("ProgramFiles(x86)", ""),
+                     str(Path(os.environ.get("LOCALAPPDATA", "")) / "Programs"))
+        if root and Path(root).is_dir()
+        for _ in Path(root).glob("Neo4j*")
+    )
     return {
-        "running": _port_open(*NEO4J_BOLT),
+        "running": _port_open(*_bolt_target()),
         "can_start": cli is not None,
-        "installed": cli is not None or any(d.exists() for d in desktop_dirs),
+        "installed": cli is not None or _installed_from_registry() or globbed,
     }
 
 
@@ -412,6 +475,16 @@ def _self_check() -> None:
     assert pct_from_layers({"a": (10, 10), "b": (0, 10)}) == 50
     assert pct_from_layers({"a": (10, 10), "b": (10, 10)}) == 100
     assert pct_from_layers({"a": (0, 0)}) == 0, "zero-size layer must not divide by zero"
+
+    # Port probed must follow the env the backend uses, not a hardcoded 7687.
+    for var in ("neo4j_connection_url", "NEO4J_URI"):
+        os.environ.pop(var, None)
+    assert _bolt_target() == NEO4J_BOLT, "no env -> default bolt target"
+    os.environ["NEO4J_URI"] = "neo4j://10.0.0.5:7999"
+    assert _bolt_target() == ("10.0.0.5", 7999), "must honour NEO4J_URI host and port"
+    os.environ["NEO4J_URI"] = "neo4j://example.test"
+    assert _bolt_target() == ("example.test", 7687), "URI without a port -> default port"
+    del os.environ["NEO4J_URI"]
 
     api = Api()
     assert api.open_url("https://evil.example/x") is False, "open_url must reject unlisted URLs"

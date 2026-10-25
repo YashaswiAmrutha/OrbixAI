@@ -43,7 +43,12 @@ def ensure_ollama(wait_seconds: int = 30) -> bool:
         kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
         if sys.platform == "win32":
             flags = (subprocess.CREATE_NEW_PROCESS_GROUP
-                     | getattr(subprocess, "DETACHED_PROCESS", 0))
+                     | getattr(subprocess, "DETACHED_PROCESS", 0)
+                     # DETACHED_PROCESS alone still let Ollama allocate its own
+                     # console; desktop.py passed this flag but the backend's own
+                     # startup path did not, so launching via the window flashed
+                     # a terminal anyway.
+                     | getattr(subprocess, "CREATE_NO_WINDOW", 0))
         else:
             kwargs["start_new_session"] = True
         subprocess.Popen(["ollama", "serve"], creationflags=flags, **kwargs)

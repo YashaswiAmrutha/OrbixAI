@@ -113,6 +113,9 @@ def _git(repo: Path, *args: str) -> dict:
             # command ran in 0.05s standalone but hung to the 20s timeout when
             # spawned from inside this server.
             stdin=subprocess.DEVNULL,
+            # Every git call would otherwise flash a console window when the app
+            # runs under desktop.py, once per tool use.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except FileNotFoundError:
         return {"error": "git is not installed or not on PATH"}
