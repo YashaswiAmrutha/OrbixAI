@@ -1178,6 +1178,19 @@ const SUGGESTIONS = [
     icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>' },
 ];
 
+// Bearing ticks every 15° on the outer ring, longer on the quadrants — the
+// detail that makes the rings read as an instrument rather than decoration.
+function orreryTicks() {
+  let out = "";
+  for (let deg = 0; deg < 360; deg += 15) {
+    const rad = (deg * Math.PI) / 180;
+    const inner = deg % 90 === 0 ? 462 : 470;
+    out += `<line x1="${(550 + Math.cos(rad) * inner).toFixed(1)}" y1="${(550 + Math.sin(rad) * inner).toFixed(1)}"`
+         + ` x2="${(550 + Math.cos(rad) * 486).toFixed(1)}" y2="${(550 + Math.sin(rad) * 486).toFixed(1)}"></line>`;
+  }
+  return out;
+}
+
 function showWelcomeHero() {
   if (!chatContainer) return;
   const hero = document.createElement("div");
@@ -1192,8 +1205,28 @@ function showWelcomeHero() {
     </button>`;
   }).join("");
 
+  // The orrery lives INSIDE the hero so it shares its lifecycle exactly: it
+  // appears with the welcome screen and is removed with it when the first
+  // message lands. Anchoring it to the chat column instead would need a
+  // :has() rule and would leave it sitting behind the transcript.
   hero.innerHTML = `
-    <div class="welcome-orb">O</div>
+    <svg class="orrery" viewBox="0 0 1100 1100" fill="none" aria-hidden="true" focusable="false">
+      <g class="orrery-ring">
+        <circle cx="550" cy="550" r="190"></circle>
+        <circle cx="550" cy="550" r="286"></circle>
+        <circle cx="550" cy="550" r="382"></circle>
+        <circle cx="550" cy="550" r="478"></circle>
+      </g>
+      <g class="orrery-tick">${orreryTicks()}</g>
+      <g class="orrery-cross">
+        <line x1="20" y1="550" x2="1080" y2="550"></line>
+        <line x1="550" y1="20" x2="550" y2="1080"></line>
+      </g>
+      <ellipse class="orrery-path" cx="550" cy="550" rx="478" ry="168" transform="rotate(-19 550 550)"></ellipse>
+      <ellipse class="orrery-path dim" cx="550" cy="550" rx="382" ry="128" transform="rotate(34 550 550)"></ellipse>
+      <circle class="orrery-body" cx="938" cy="400" r="3.5"></circle>
+      <circle class="orrery-halo" cx="938" cy="400" r="9"></circle>
+    </svg>
     <div class="welcome-title">${escapeHtml(heroGreeting())}</div>
     <div class="welcome-sub">I can manage your calendar, draft and send emails, set up Google Meets, plan trips, and more. Try one of these to get started.</div>
     <div class="welcome-chips">${chips}</div>`;

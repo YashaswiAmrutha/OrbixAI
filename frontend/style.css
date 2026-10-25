@@ -1535,3 +1535,104 @@ body {
   outline: 1px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* ═══ WELCOME STAGE ═════════════════════════════════════════════════════════
+   The product is called Orbix, so the empty state is an orbit: hairline rings,
+   15° bearing ticks and two inclined paths, faded out before they reach the
+   edges so the greeting stays the brightest thing on screen. Replaces the
+   lone accent square, which carried no meaning.
+   ══════════════════════════════════════════════════════════════════════════ */
+.chat-container { overflow-x: hidden; }
+
+.welcome-hero {
+  position: relative;
+  max-width: 760px;
+  gap: 0;
+  padding: 24px 0 8px;
+}
+.welcome-hero > *:not(.orrery) { position: relative; z-index: 1; }
+
+.orrery {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: min(760px, 116%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 0;
+  /* Fades the artwork out well before the panel edges, so it never collides
+     with the chat column's borders or the composer below. */
+  -webkit-mask-image: radial-gradient(circle at center, #000 36%, transparent 71%);
+  mask-image: radial-gradient(circle at center, #000 36%, transparent 71%);
+}
+.orrery-ring  circle { stroke: var(--border); stroke-width: 1; fill: none; }
+.orrery-tick  line   { stroke: var(--border2); stroke-width: 1; }
+.orrery-cross line   { stroke: var(--hairline); stroke-width: 1; }
+.orrery-path  { stroke: var(--accent-line); stroke-width: 1; fill: none; }
+.orrery-path.dim { stroke: var(--accent-soft); }
+.orrery-body  { fill: var(--accent); }
+.orrery-halo  { stroke: var(--accent-line); stroke-width: 1; fill: none; }
+
+/* Display type. The greeting is the one place this app should be loud. */
+.welcome-title {
+  font-size: clamp(30px, 4.4vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1.0;
+  margin-bottom: 14px;
+}
+.welcome-sub {
+  font-size: 14px;
+  color: var(--txt2);
+  max-width: 44ch;
+  line-height: 1.55;
+}
+
+/* ─── NUMBERED ACTIONS ──────────────────────────────────────────────────────
+   One ruled block, not four loose pills: the 1px gaps over a border colour are
+   the rules. Numbers come from a CSS counter, so the labels stay plain text in
+   script.js and adding a fifth suggestion needs no style change. */
+.welcome-chips {
+  counter-reset: orbix-action;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  width: 100%;
+  margin-top: 30px;
+}
+.welcome-chip {
+  counter-increment: orbix-action;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  background: var(--bg3);
+  border: 0;
+  border-radius: 0;
+  padding: 13px 14px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+  min-width: 0;
+}
+.welcome-chip::before {
+  content: counter(orbix-action, decimal-leading-zero);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+.welcome-chip:hover { background: var(--surface); }
+.welcome-chip svg { display: none; }   /* the number is the marker now */
+
+@media (max-width: 900px) {
+  .welcome-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
